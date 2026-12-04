@@ -67,12 +67,7 @@ if [ -d /apex/com.android.conscrypt/cacerts ]; then
     # Mount the staged store inside APEX if it is valid.
     CERTS_NUM="$(ls -1 ${MODDIR}/apex-cacerts | wc -l)"
     if [ "$CERTS_NUM" -gt 10 ]; then
-        /system/bin/sh ${MODDIR}/mount-cacerts.sh
-        for pid in 1 $(pgrep zygote) $(pgrep zygote64); do
-            grep -Fq " /apex/com.android.conscrypt/cacerts " /proc/${pid}/mountinfo 2>/dev/null && continue
-            nsenter --mount=/proc/${pid}/ns/mnt -- \
-                /system/bin/sh ${MODDIR}/mount-cacerts.sh
-        done
+        /system/bin/sh ${MODDIR}/mount-cacerts.sh 1 $(pgrep zygote) $(pgrep zygote64)
     else
         echo "Cancelling replacing CA storage due to safety"
         rm -rf ${MODDIR}/apex-cacerts
