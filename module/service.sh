@@ -15,7 +15,7 @@ has_mount() {
 
 inject_mount() {
     nsenter --mount=/proc/$1/ns/mnt -- \
-        /bin/mount --bind "${MIRROR_DIR}" "${APEX_CERT_DIR}" \
+        /system/bin/sh "${MODDIR}/mount-cacerts.sh" \
         || echo "Failed to inject certificate store into PID $1"
 }
 
