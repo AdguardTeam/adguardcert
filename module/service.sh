@@ -29,13 +29,13 @@ child_pids() {
 # Check for pid 1
 /system/bin/sh "${MODDIR}/mount-cacerts.sh" 1
 
-# late_start service runs in parallel with the boot, so zygote may not be started yet
-while [ -z "$(pgrep zygote)" ] && [ -z "$(pgrep zygote64)" ]; do
+# late_start service runs in parallel with the boot, so zygote may not be started yet.
+while [ -z "$(pidof zygote zygote64)" ]; do
     sleep 1
 done
 
 targets=""
-for pid in $(pgrep zygote) $(pgrep zygote64); do
+for pid in $(pidof zygote zygote64); do
     # Children that unshared their mount namespace before the store was
     # injected miss it, even if zygote has it by now (e.g. post-fs-data.sh was
     # late). mount-cacerts.sh skips the processes that already have it.
