@@ -56,7 +56,7 @@ set_context /system/etc/security/cacerts ${MODDIR}/system/etc/security/cacerts
 if [ -d /apex/com.android.conscrypt/cacerts ]; then
     # Clone directory into the module folder
     rm -rf ${MODDIR}/apex-cacerts
-    mkdir -p ${MODDIR}/apex-cacerts
+    mkdir -p -m 755 ${MODDIR}/apex-cacerts
     cp -f /apex/com.android.conscrypt/cacerts/* ${MODDIR}/apex-cacerts/
 
     # Do the same as in Magisk module
@@ -64,15 +64,10 @@ if [ -d /apex/com.android.conscrypt/cacerts ]; then
     chown -R 0:0 ${MODDIR}/apex-cacerts
     set_context /apex/com.android.conscrypt/cacerts ${MODDIR}/apex-cacerts
 
-    # Mount directory inside APEX if it is valid.
+    # Mount the staged store inside APEX if it is valid.
     CERTS_NUM="$(ls -1 ${MODDIR}/apex-cacerts | wc -l)"
     if [ "$CERTS_NUM" -gt 10 ]; then
-        mount --bind ${MODDIR}/apex-cacerts /apex/com.android.conscrypt/cacerts
-        for pid in 1 $(pgrep zygote) $(pgrep zygote64); do
-            grep -Fq " /apex/com.android.conscrypt/cacerts " /proc/${pid}/mountinfo 2>/dev/null && continue
-            nsenter --mount=/proc/${pid}/ns/mnt -- \
-                /bin/mount --bind ${MODDIR}/apex-cacerts /apex/com.android.conscrypt/cacerts
-        done
+        /system/bin/sh ${MODDIR}/mount-cacerts.sh 1 $(pidof zygote zygote64)
     else
         echo "Cancelling replacing CA storage due to safety"
         rm -rf ${MODDIR}/apex-cacerts

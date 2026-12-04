@@ -9,16 +9,6 @@ AG_CERT_HASH=0f4ed297
 APEX_CERT_DIR=/apex/com.android.conscrypt/cacerts
 MIRROR_DIR=${MODDIR}/apex-cacerts
 
-has_mount() {
-    grep -Fq " ${APEX_CERT_DIR} " "/proc/$1/mountinfo" 2>/dev/null
-}
-
-inject_mount() {
-    nsenter --mount=/proc/$1/ns/mnt -- \
-        /bin/mount --bind "${MIRROR_DIR}" "${APEX_CERT_DIR}" \
-        || echo "Failed to inject certificate store into PID $1"
-}
-
 # Lists PIDs whose parent is $1.
 child_pids() {
     children="$(ps -o pid,ppid 2>/dev/null | awk -v parent="$1" '$1 ~ /^[0-9]+$/ && $2 == parent { print $1 }')"
@@ -37,19 +27,19 @@ child_pids() {
 [ "$(ls -1 "${MIRROR_DIR}" | wc -l)" -gt 10 ] || exit 0
 
 # Check for pid 1
-has_mount 1 || inject_mount 1
+/system/bin/sh "${MODDIR}/mount-cacerts.sh" 1
 
-# late_start service runs in parallel with the boot, so zygote may not be started yet
-while [ -z "$(pgrep zygote)" ] && [ -z "$(pgrep zygote64)" ]; do
+# late_start service runs in parallel with the boot, so zygote may not be started yet.
+while [ -z "$(pidof zygote zygote64)" ]; do
     sleep 1
 done
 
-for pid in $(pgrep zygote) $(pgrep zygote64); do
-    has_mount $pid && continue
-
-    inject_mount $pid
-    # Children that unshared their mount namespace before the injection miss the mount
-    for child in $(child_pids $pid); do
-        has_mount $child || inject_mount $child
-    done
+targets=""
+for pid in $(pidof zygote zygote64); do
+    # Children that unshared their mount namespace before the store was
+    # injected miss it, even if zygote has it by now (e.g. post-fs-data.sh was
+    # late). mount-cacerts.sh skips the processes that already have it.
+    targets="${targets} ${pid} $(child_pids $pid)"
 done
+
+/system/bin/sh "${MODDIR}/mount-cacerts.sh" ${targets}
