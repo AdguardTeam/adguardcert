@@ -9,10 +9,6 @@ AG_CERT_HASH=0f4ed297
 APEX_CERT_DIR=/apex/com.android.conscrypt/cacerts
 MIRROR_DIR=${MODDIR}/apex-cacerts
 
-has_mount() {
-    grep -Fq " ${APEX_CERT_DIR} " "/proc/$1/mountinfo" 2>/dev/null
-}
-
 # Lists PIDs whose parent is $1.
 child_pids() {
     children="$(ps -o pid,ppid 2>/dev/null | awk -v parent="$1" '$1 ~ /^[0-9]+$/ && $2 == parent { print $1 }')"
@@ -40,10 +36,10 @@ done
 
 targets=""
 for pid in $(pgrep zygote) $(pgrep zygote64); do
-    has_mount $pid && continue
-
-    # Children that unshared their mount namespace before the injection miss the mount
+    # Children that unshared their mount namespace before the store was
+    # injected miss it, even if zygote has it by now (e.g. post-fs-data.sh was
+    # late). mount-cacerts.sh skips the processes that already have it.
     targets="${targets} ${pid} $(child_pids $pid)"
 done
 
-[ -n "${targets}" ] && /system/bin/sh "${MODDIR}/mount-cacerts.sh" ${targets}
+/system/bin/sh "${MODDIR}/mount-cacerts.sh" ${targets}
