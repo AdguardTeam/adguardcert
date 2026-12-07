@@ -20,6 +20,23 @@ set_context() {
     fi
 }
 
+# Android keeps user certificates in DER, while every certificate in the
+# system store is PEM. Native TLS stacks that read the store as a hashed
+# certificate directory (BoringSSL/OpenSSL, e.g. Flutter/Dart) only load PEM
+# files from it, so the certificate has to be converted.
+copy_cert_as_pem() {
+    if grep -q -- "-----BEGIN CERTIFICATE-----" "$1"; then
+        cp -f "$1" "$2"
+    else
+        {
+            echo "-----BEGIN CERTIFICATE-----"
+            base64 -w 64 "$1"
+            echo "-----END CERTIFICATE-----"
+        } > "$2"
+    fi
+    chmod 644 "$2"
+}
+
 # Android hashes the subject to get the filename, field order is significant.
 # (`openssl x509 -in ... -noout -hash`)
 # AdGuard's certificate is "/C=EN/O=AdGuard/CN=AdGuard Personal CA".
@@ -47,7 +64,7 @@ fi
 
 rm -f /data/misc/user/*/cacerts-removed/${AG_CERT_HASH}.*
 
-cp -f ${AG_CERT_FILE} ${MODDIR}/system/etc/security/cacerts/${AG_CERT_HASH}.0
+copy_cert_as_pem ${AG_CERT_FILE} ${MODDIR}/system/etc/security/cacerts/${AG_CERT_HASH}.0
 chown -R 0:0 ${MODDIR}/system/etc/security/cacerts
 set_context /system/etc/security/cacerts ${MODDIR}/system/etc/security/cacerts
 
@@ -60,7 +77,7 @@ if [ -d /apex/com.android.conscrypt/cacerts ]; then
     cp -f /apex/com.android.conscrypt/cacerts/* ${MODDIR}/apex-cacerts/
 
     # Do the same as in Magisk module
-    cp -f ${AG_CERT_FILE} ${MODDIR}/apex-cacerts/${AG_CERT_HASH}.0
+    copy_cert_as_pem ${AG_CERT_FILE} ${MODDIR}/apex-cacerts/${AG_CERT_HASH}.0
     chown -R 0:0 ${MODDIR}/apex-cacerts
     set_context /apex/com.android.conscrypt/cacerts ${MODDIR}/apex-cacerts
 
